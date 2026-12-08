@@ -1,4 +1,4 @@
-const VERSION="V2.11";
+const VERSION="V2.13";
 const T={requests:"Demandes_RH",resources:"Ressources",motifs:"Motifs_RH",admins:"ADMIN_PORTAIL",labels:"PARAM_LIBELLES",managerResources:"Managers_Ressources",identity:"SESSION_IDENTITE",presenceMap:"PARAM_MOTIFS_PRESENCE",planning:"PLANNING_PRESENCE",menuOrder:"PARAM_MENU_ORDRE",syncParams:"PARAM_SYNCHRO",syncRequests:"DEMANDES_SYNCHRO",planningParams:"PARAM_PLANNING",planningKpis:"PARAM_PLANNING_INDICATEURS",importConfig:"PARAM_IMPORT_CONGES",importRuns:"IMPORT_CONGES",importLines:"IMPORT_CONGES_LIGNES"};
 const S={user:null,person:null,requests:[],myRequests:[],allRequests:[],motifs:[],resources:[],editing:null,motifEditing:null,isOwner:false,isAdmin:false,accessLevel:"",labels:[],labelsReady:false,managerLinks:[],managedResources:[],viewAs:null,debugEnabled:false,debugLog:[],presenceMappings:[],presenceMapReady:false,planningRows:[],planningReady:false,planningStart:null,menuOrder:[],menuOrderReady:false,syncParams:[],syncParamsReady:false,syncRequests:[],syncRequestsReady:false,planningParams:[],planningParamsReady:false,planningWeeks:null,planningSelectedResourceIds:[],planningKpiRules:[],planningKpiReady:false,planningAnnualTeam:"",planningAnnualYear:null,planningAnnualShowRealMotifs:false,annualPresenceShowRealMotifs:false,planningRequestStart:"",planningRequestEnd:"",importConfigRows:[],importDrafts:[],importOcrWords:[],importFileName:"",importDetectedCount:0};
 const SYNC={host:"",cockpitDocId:"",apiKey:""};
@@ -147,7 +147,14 @@ const ep=d=>Math.floor(new Date(d+"T00:00:00").getTime()/1000), st=r=>norm(F(r,"
 const dt=v=>v?new Date(Number(v)*1000).toLocaleDateString("fr-FR"):"—";
 const todayStart=()=>{const d=new Date();d.setHours(0,0,0,0);return d.getTime()};
 const isCancellationRequest=r=>norm(F(r,"Type_Action")).toUpperCase()==="ANNULATION"||norm(F(r,"Type")).toUpperCase()==="ANNULATION";
-const acceptedStatus=r=>["VALIDEE","ACCEPTEE","ACCEPTE","ACCEPTED"].includes(st(r));
+// ======================================================
+// MODIF V2.12 - STATUTS ACCENTUES ANNULATION OWNER - DEBUT
+// ======================================================
+const normalizedStatus=r=>st(r).normalize("NFD").replace(/[\u0300-\u036f]/g,"");
+const acceptedStatus=r=>["VALIDEE","ACCEPTEE","ACCEPTE","ACCEPTED"].includes(normalizedStatus(r));
+// ======================================================
+// MODIF V2.12 - STATUTS ACCENTUES ANNULATION OWNER - FIN
+// ======================================================
 const canCancel=r=>{
   // Annulation directe uniquement pour une demande encore en attente.
   if(st(r)!=="EN_ATTENTE")return false;
@@ -2165,14 +2172,22 @@ function presenceTypeForMotif(motifId){
 // ======================================================
 // MODIF V2.10 - ANNULATION = RETOUR A P - DEBUT
 // ======================================================
+// ======================================================
+// MODIF V2.13 - P PRIORITE ABSOLUE POUR ANNULATION - DEBUT
+// ======================================================
 function workedMotifForCancellation(){
-  const candidates=(S.motifs||[]).filter(m=>F(m,"Actif","actif")!==false&&presenceTypeForMotif(m.id)==="JOUR_TRAVAILLE");
-  const exactP=candidates.find(m=>norm(F(m,"Code")).toUpperCase()==="P");
-  if(exactP)return exactP;
-  if(candidates.length===1)return candidates[0];
-  if(!candidates.length)throw new Error("Aucun motif actif n’est configuré comme JOUR_TRAVAILLE (P) dans Correspondance présence.");
-  throw new Error("Plusieurs motifs sont configurés comme JOUR_TRAVAILLE. Utilisez le code P pour identifier explicitement le motif de retour en présence.");
+  // Une annulation signifie strictement un retour au motif de code P.
+  // Aucun fallback n'est accepté vers un autre motif JOUR_TRAVAILLE.
+  const exactP=(S.motifs||[]).find(m=>
+    F(m,"Actif","actif")!==false &&
+    norm(F(m,"Code")).toUpperCase()==="P"
+  );
+  if(!exactP)throw new Error("Annulation impossible : aucun motif actif de code P n’est configuré dans Motifs_RH.");
+  return exactP;
 }
+// ======================================================
+// MODIF V2.13 - P PRIORITE ABSOLUE POUR ANNULATION - FIN
+// ======================================================
 async function validateCancellationPlanning(resourceId,startIso,endIso){
   let planningRows=[];
   try{planningRows=await table(T.planning);}catch(_e){throw new Error("Impossible de vérifier le planning de présence avant l’annulation.");}
@@ -2206,21 +2221,40 @@ function syncNewRequestTypeUi(){
   const type=norm($("type")?.value).toUpperCase();
   const motif=$("motif");
   if(!motif)return;
+  // ======================================================
+  // MODIF V2.12 - AFFICHAGE EXPLICITE DU MOTIF P - DEBUT
+  // ======================================================
   if(type==="ANNULATION"){
     try{
       const worked=workedMotifForCancellation();
-      motif.value=String(worked.id);
+      const wid=String(worked.id);
+      // Garantit que le motif cible est visible même si la liste a été reconstruite/filtrée.
+      if(![...motif.options].some(o=>o.value===wid)){
+        const opt=document.createElement("option");
+        opt.value=wid;
+        opt.textContent=`${norm(F(worked,"Code"))||"P"} · ${norm(F(worked,"Libelle"))||"Présence"}`;
+        motif.appendChild(opt);
+      }
+      motif.value=wid;
       motif.disabled=true;
       motif.title="L’annulation remet automatiquement la période en présence (P).";
-    }catch(_e){
+    }catch(e){
+      motif.innerHTML='<option value="">⚠ Motif de code P non configuré</option>';
       motif.value="";
       motif.disabled=true;
-      motif.title="Configurez un motif JOUR_TRAVAILLE / P dans Correspondance présence.";
+      motif.title=e?.message||"Configurez un motif actif dont le code est P dans Motifs_RH.";
     }
   }else{
+    // Reconstruit la liste normale si on revient d'Annulation vers un autre type.
+    const current=motif.value;
+    motif.innerHTML='<option value="">— Choisir —</option>'+S.motifs.filter(r=>F(r,"Actif","actif")!==false).map(r=>`<option value="${r.id}">${esc(motifName(r.id))}</option>`).join("");
+    if([...motif.options].some(o=>o.value===current))motif.value=current;
     motif.disabled=false;
     motif.title="";
   }
+  // ======================================================
+  // MODIF V2.12 - AFFICHAGE EXPLICITE DU MOTIF P - FIN
+  // ======================================================
 }
 // ======================================================
 // MODIF V2.11 - ANNULATION DANS NOUVELLE DEMANDE - FIN
