@@ -1,4 +1,4 @@
-const VERSION="V2.09";
+const VERSION="V2.10";
 const T={requests:"Demandes_RH",resources:"Ressources",motifs:"Motifs_RH",admins:"ADMIN_PORTAIL",labels:"PARAM_LIBELLES",managerResources:"Managers_Ressources",identity:"SESSION_IDENTITE",presenceMap:"PARAM_MOTIFS_PRESENCE",planning:"PLANNING_PRESENCE",menuOrder:"PARAM_MENU_ORDRE",syncParams:"PARAM_SYNCHRO",syncRequests:"DEMANDES_SYNCHRO",planningParams:"PARAM_PLANNING",planningKpis:"PARAM_PLANNING_INDICATEURS",importConfig:"PARAM_IMPORT_CONGES",importRuns:"IMPORT_CONGES",importLines:"IMPORT_CONGES_LIGNES"};
 const S={user:null,person:null,requests:[],myRequests:[],allRequests:[],motifs:[],resources:[],editing:null,motifEditing:null,isOwner:false,isAdmin:false,accessLevel:"",labels:[],labelsReady:false,managerLinks:[],managedResources:[],viewAs:null,debugEnabled:false,debugLog:[],presenceMappings:[],presenceMapReady:false,planningRows:[],planningReady:false,planningStart:null,menuOrder:[],menuOrderReady:false,syncParams:[],syncParamsReady:false,syncRequests:[],syncRequestsReady:false,planningParams:[],planningParamsReady:false,planningWeeks:null,planningSelectedResourceIds:[],planningKpiRules:[],planningKpiReady:false,planningAnnualTeam:"",planningAnnualYear:null,planningAnnualShowRealMotifs:false,annualPresenceShowRealMotifs:false,planningRequestStart:"",planningRequestEnd:"",importConfigRows:[],importDrafts:[],importOcrWords:[],importFileName:"",importDetectedCount:0};
 const SYNC={host:"",cockpitDocId:"",apiKey:""};
@@ -1361,7 +1361,15 @@ function setAllImportDraftSelection(selected){
 async function createImportedRequests(){
   const all=(S.importDrafts||[]),selected=all.filter(x=>x.createRequest&&x.selected);if(!all.length)throw new Error("Aucune période détectée.");const resourceId=Number($("importResource").value||0),resource=(S.resources||[]).find(r=>r.id===resourceId);if(!resource)throw new Error("Ressource introuvable.");
   await ensureImportTables();const now=Math.floor(Date.now()/1000),who=email(S.user?.email)||email(F(S.person||{},"Email"))||"";const runCreated=await grist.getTable(T.importRuns).create({fields:{Ressource:resourceId,Annee:Number($("importYear").value),Fichier_Nom:S.importFileName||"",Date_Import:now,Importe_Par:who,Statut:"EN_COURS",Nb_Codes_Detectes:Number(S.importDetectedCount||0),Nb_Demandes_Creees:0,Nb_Erreurs:0,Message:"Validation de l’import"}});const runId=Number(runCreated?.id||runCreated);let createdCount=0,errors=0;
-  for(const d of all){if(!d.createRequest){await grist.getTable(T.importLines).create({fields:{Import:runId,Code_Import:d.code,Motif:d.motifId,Date_Debut:ep(d.start),Date_Fin:ep(d.end),Confiance:d.confidence,Statut:"RECONNU_SANS_DEMANDE",Message:"Code reconnu · aucune demande configurée"}});continue;}if(!d.selected){await grist.getTable(T.importLines).create({fields:{Import:runId,Code_Import:d.code,Motif:d.motifId,Date_Debut:ep(d.start),Date_Fin:ep(d.end),Confiance:d.confidence,Statut:"NON_SELECTIONNE",Message:"Période non sélectionnée pour création"}});continue;}try{const u=crypto.randomUUID?crypto.randomUUID():`${Date.now()}-${Math.random()}`,fields={Reference:`IMP-${new Date().getFullYear()}-${u.slice(0,8).toUpperCase()}`,Demandeur:resourceId,Type:d.type||"CONGE",Type_Action:"DEMANDE",Date_Debut:ep(d.start),Date_Fin:ep(d.end),Motif:d.motifId,Motif_Code:motifCode(d.motifId),Commentaire_Demandeur:`Import OCR ${S.importFileName||''} · code ${d.code}`,Statut:"EN_ATTENTE",Date_Demande:now,Date_Modification:now,UUID_Demande:u,Version_Sync:1,AutoValidation:autoValidationForResource(resource)};const cr=await grist.getTable(T.requests).create({fields}),requestId=Number(cr?.id||cr);await grist.getTable(T.importLines).create({fields:{Import:runId,Code_Import:d.code,Motif:d.motifId,Date_Debut:ep(d.start),Date_Fin:ep(d.end),Confiance:d.confidence,Statut:"CREEE",Demande_Creee:requestId,Message:"Demande EN_ATTENTE créée"}});createdCount++;}catch(e){errors++;await grist.getTable(T.importLines).create({fields:{Import:runId,Code_Import:d.code,Motif:d.motifId,Date_Debut:ep(d.start),Date_Fin:ep(d.end),Confiance:d.confidence,Statut:"ERREUR",Message:e?.message||String(e)}})}}
+  for(const d of all){if(!d.createRequest){await grist.getTable(T.importLines).create({fields:{Import:runId,Code_Import:d.code,Motif:d.motifId,Date_Debut:ep(d.start),Date_Fin:ep(d.end),Confiance:d.confidence,Statut:"RECONNU_SANS_DEMANDE",Message:"Code reconnu · aucune demande configurée"}});continue;}if(!d.selected){await grist.getTable(T.importLines).create({fields:{Import:runId,Code_Import:d.code,Motif:d.motifId,Date_Debut:ep(d.start),Date_Fin:ep(d.end),Confiance:d.confidence,Statut:"NON_SELECTIONNE",Message:"Période non sélectionnée pour création"}});continue;}
+    // ======================================================
+    // MODIF V2.10 - PERIODES PASSEES INTERDITES - DEBUT
+    // ======================================================
+    if(d.start<todayIso()){errors++;await grist.getTable(T.importLines).create({fields:{Import:runId,Code_Import:d.code,Motif:d.motifId,Date_Debut:ep(d.start),Date_Fin:ep(d.end),Confiance:d.confidence,Statut:"ERREUR",Message:"Période passée interdite : aucune demande créée"}});continue;}
+    // ======================================================
+    // MODIF V2.10 - PERIODES PASSEES INTERDITES - FIN
+    // ======================================================
+    try{const u=crypto.randomUUID?crypto.randomUUID():`${Date.now()}-${Math.random()}`,fields={Reference:`IMP-${new Date().getFullYear()}-${u.slice(0,8).toUpperCase()}`,Demandeur:resourceId,Type:d.type||"CONGE",Type_Action:"DEMANDE",Date_Debut:ep(d.start),Date_Fin:ep(d.end),Motif:d.motifId,Motif_Code:motifCode(d.motifId),Commentaire_Demandeur:`Import OCR ${S.importFileName||''} · code ${d.code}`,Statut:"EN_ATTENTE",Date_Demande:now,Date_Modification:now,UUID_Demande:u,Version_Sync:1,AutoValidation:autoValidationForResource(resource)};const cr=await grist.getTable(T.requests).create({fields}),requestId=Number(cr?.id||cr);await grist.getTable(T.importLines).create({fields:{Import:runId,Code_Import:d.code,Motif:d.motifId,Date_Debut:ep(d.start),Date_Fin:ep(d.end),Confiance:d.confidence,Statut:"CREEE",Demande_Creee:requestId,Message:"Demande EN_ATTENTE créée"}});createdCount++;}catch(e){errors++;await grist.getTable(T.importLines).create({fields:{Import:runId,Code_Import:d.code,Motif:d.motifId,Date_Debut:ep(d.start),Date_Fin:ep(d.end),Confiance:d.confidence,Statut:"ERREUR",Message:e?.message||String(e)}})}}
   await grist.getTable(T.importRuns).update({id:runId,fields:{Statut:errors?"TERMINE_AVEC_ERREURS":"TERMINE",Nb_Demandes_Creees:createdCount,Nb_Erreurs:errors,Message:`${createdCount} demande(s) créée(s), ${errors} erreur(s).`}});S.importDrafts=[];renderImportDrafts();showImportMsg(`${createdCount} demande(s) créée(s) dans Demandes_RH. Elles seront prises en charge par la synchronisation.`,errors?"warn":"success");await load();
 }
 function renderAdmin(){
@@ -2147,6 +2155,43 @@ function presenceTypeForMotif(motifId){
   return r?norm(F(r,"Type_Presence")).toUpperCase():"";
 }
 
+// ======================================================
+// MODIF V2.10 - ANNULATION = RETOUR A P - DEBUT
+// ======================================================
+function workedMotifForCancellation(){
+  const candidates=(S.motifs||[]).filter(m=>F(m,"Actif","actif")!==false&&presenceTypeForMotif(m.id)==="JOUR_TRAVAILLE");
+  const exactP=candidates.find(m=>norm(F(m,"Code")).toUpperCase()==="P");
+  if(exactP)return exactP;
+  if(candidates.length===1)return candidates[0];
+  if(!candidates.length)throw new Error("Aucun motif actif n’est configuré comme JOUR_TRAVAILLE (P) dans Correspondance présence.");
+  throw new Error("Plusieurs motifs sont configurés comme JOUR_TRAVAILLE. Utilisez le code P pour identifier explicitement le motif de retour en présence.");
+}
+async function validateCancellationPlanning(resourceId,startIso,endIso){
+  let planningRows=[];
+  try{planningRows=await table(T.planning);}catch(_e){throw new Error("Impossible de vérifier le planning de présence avant l’annulation.");}
+  const byDate=new Map();
+  for(const row of planningRows){
+    if(Number(rid(F(row,"Ressource")))!==Number(resourceId))continue;
+    const iso=planningIsoDate(F(row,"Date"));
+    if(!iso||iso<startIso||iso>endIso||!isCountablePresenceDay(iso))continue;
+    byDate.set(iso,planningDisplayForRow(row));
+  }
+  const invalid=[],missing=[];let d=startIso,guard=0;
+  while(d<=endIso&&guard<800){
+    if(isCountablePresenceDay(d)){
+      const display=byDate.get(d);
+      if(!display)missing.push(d);
+      else if(display.code==="P")invalid.push(d);
+    }
+    d=addDaysIso(d,1);guard++;
+  }
+  if(invalid.length)throw new Error(`Annulation impossible : ${invalid.map(frenchDateShort).join(", ")} ${invalid.length>1?"sont déjà en présence (P)":"est déjà en présence (P)"}.`);
+  if(missing.length)throw new Error(`Annulation impossible : le planning n’est pas disponible pour ${missing.map(frenchDateShort).join(", ")}. Actualisez la synchronisation puis réessayez.`);
+}
+// ======================================================
+// MODIF V2.10 - ANNULATION = RETOUR A P - FIN
+// ======================================================
+
 async function adminSyncResources(){
   if(!S.isOwner)return;
   try{await load();showView("resources")}catch(e){fatal(e)}
@@ -2225,11 +2270,18 @@ function render(){
   document.querySelectorAll("[data-ca]").forEach(b=>b.onclick=()=>openCancellationRequest(+b.dataset.ca));
   renderAdmin();
 }
-function reset(){S.editing=null;$("formTitle").textContent="Nouvelle demande";$("save").textContent="Envoyer";$("type").value="CONGE";$("motif").value="";$("start").value="";$("end").value="";$("comment").value="";$("cancelEdit").classList.add("hidden")}
+function reset(){S.editing=null;$("formTitle").textContent="Nouvelle demande";$("save").textContent="Envoyer";$("type").value="CONGE";$("motif").value="";$("start").value="";$("end").value="";$("start").min=todayIso();$("end").min=todayIso();$("comment").value="";$("cancelEdit").classList.add("hidden")}
 function edit(id){const r=S.myRequests.find(x=>x.id===id);if(!r||st(r)!=="EN_ATTENTE")return;S.editing=id;$("formTitle").textContent="Modifier ma demande";$("save").textContent="Enregistrer";$("type").value=F(r,"Type")||"CONGE";$("motif").value=rid(F(r,"Motif"));const iso=v=>new Date(Number(v)*1000).toISOString().slice(0,10);$("start").value=iso(F(r,"Date_Debut"));$("end").value=iso(F(r,"Date_Fin"));$("comment").value=F(r,"Commentaire_Demandeur")||"";$("cancelEdit").classList.remove("hidden")}
 async function save(){
   const a=$("start").value,b=$("end").value,m=+$("motif").value;
   if(!a||!b||!m)return msg("Motif et période obligatoires.");
+  // ======================================================
+  // MODIF V2.10 - PERIODES PASSEES INTERDITES - DEBUT
+  // ======================================================
+  if(a<todayIso())return msg("Une demande ne peut pas commencer dans le passé.");
+  // ======================================================
+  // MODIF V2.10 - PERIODES PASSEES INTERDITES - FIN
+  // ======================================================
   if(b<a)return msg("La date de fin doit être ≥ à la date de début.");
   const currentResourceId=S.editing?rid(F(S.myRequests.find(x=>x.id===S.editing)||{},"Demandeur")):Number(S.person?.id||0);
   const fields={Type:$("type").value,Date_Debut:ep(a),Date_Fin:ep(b),Motif:m,Motif_Code:motifCode(m),Commentaire_Demandeur:$("comment").value.trim(),Date_Modification:Math.floor(Date.now()/1000),AutoValidation:autoValidationForResourceId(currentResourceId)};
@@ -2306,21 +2358,30 @@ async function submitCancellationRequest(){
   const minDate=originalStart>todayIso()?originalStart:todayIso();
   if(!a||!b)return cancellationMsg("Période d’annulation obligatoire.");
   if(a<minDate||b>originalEnd||b<a)return cancellationMsg(`La période doit être comprise entre le ${dt(ep(minDate))} et le ${dt(ep(originalEnd))}.`);
+  // ======================================================
+  // MODIF V2.10 - ANNULATION = RETOUR A P - DEBUT
+  // ======================================================
+  const resourceId=rid(F(original,"Demandeur"))||S.person?.id;
+  await validateCancellationPlanning(resourceId,a,b);
+  const workedMotif=workedMotifForCancellation();
   const u=crypto.randomUUID?crypto.randomUUID():`${Date.now()}-${Math.random()}`;
   const comment=$("cancelRequestComment").value.trim();
   const originalRef=F(original,"Reference")||`#${original.id}`;
   const fields={
     Reference:`DRH-${new Date().getFullYear()}-${u.slice(0,8).toUpperCase()}`,
-    Demandeur:rid(F(original,"Demandeur"))||S.person?.id,
+    Demandeur:resourceId,
     Type:"ANNULATION",
     Type_Action:"ANNULATION",
     Demande_Origine:original.id,
     Date_Debut:ep(a),Date_Fin:ep(b),
-    Motif:rid(F(original,"Motif")),Motif_Code:F(original,"Motif_Code")||motifCode(rid(F(original,"Motif"))),
+    Motif:workedMotif.id,Motif_Code:motifCode(workedMotif.id),
     Commentaire_Demandeur:`Demande d’annulation de ${originalRef}${comment?` — ${comment}`:""}`,
     Statut:"EN_ATTENTE",Date_Demande:Math.floor(Date.now()/1000),Date_Modification:Math.floor(Date.now()/1000),
-    UUID_Demande:u,Version_Sync:1,AutoValidation:autoValidationForResourceId(rid(F(original,"Demandeur"))||S.person?.id)
+    UUID_Demande:u,Version_Sync:1,AutoValidation:autoValidationForResourceId(resourceId)
   };
+  // ======================================================
+  // MODIF V2.10 - ANNULATION = RETOUR A P - FIN
+  // ======================================================
   const created=await grist.getTable(T.requests).create({fields});
   const newId=Number(created?.id||created)||0;
   if(newId)await syncRequestToCockpit(newId);
