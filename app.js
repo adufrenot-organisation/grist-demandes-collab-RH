@@ -1,6 +1,6 @@
-const VERSION="V2.13";
-const T={requests:"Demandes_RH",resources:"Ressources",motifs:"Motifs_RH",admins:"ADMIN_PORTAIL",labels:"PARAM_LIBELLES",managerResources:"Managers_Ressources",identity:"SESSION_IDENTITE",presenceMap:"PARAM_MOTIFS_PRESENCE",planning:"PLANNING_PRESENCE",menuOrder:"PARAM_MENU_ORDRE",syncParams:"PARAM_SYNCHRO",syncRequests:"DEMANDES_SYNCHRO",planningParams:"PARAM_PLANNING",planningKpis:"PARAM_PLANNING_INDICATEURS",importConfig:"PARAM_IMPORT_CONGES",importRuns:"IMPORT_CONGES",importLines:"IMPORT_CONGES_LIGNES"};
-const S={user:null,person:null,requests:[],myRequests:[],allRequests:[],motifs:[],resources:[],editing:null,motifEditing:null,isOwner:false,isAdmin:false,accessLevel:"",labels:[],labelsReady:false,managerLinks:[],managedResources:[],viewAs:null,debugEnabled:false,debugLog:[],presenceMappings:[],presenceMapReady:false,planningRows:[],planningReady:false,planningStart:null,menuOrder:[],menuOrderReady:false,syncParams:[],syncParamsReady:false,syncRequests:[],syncRequestsReady:false,planningParams:[],planningParamsReady:false,planningWeeks:null,planningSelectedResourceIds:[],planningKpiRules:[],planningKpiReady:false,planningAnnualTeam:"",planningAnnualYear:null,planningAnnualShowRealMotifs:false,annualPresenceShowRealMotifs:false,planningRequestStart:"",planningRequestEnd:"",importConfigRows:[],importDrafts:[],importOcrWords:[],importFileName:"",importDetectedCount:0};
+const VERSION="V2.14";
+const T={requests:"Demandes_RH",resources:"Ressources",motifs:"Motifs_RH",admins:"ADMIN_PORTAIL",labels:"PARAM_LIBELLES",managerResources:"Managers_Ressources",identity:"SESSION_IDENTITE",presenceMap:"PARAM_MOTIFS_PRESENCE",planning:"PLANNING_PRESENCE",menuOrder:"PARAM_MENU_ORDRE",syncParams:"PARAM_SYNCHRO",syncRequests:"DEMANDES_SYNCHRO",planningParams:"PARAM_PLANNING",planningKpis:"PARAM_PLANNING_INDICATEURS",importConfig:"PARAM_IMPORT_CONGES",importRuns:"IMPORT_CONGES",importLines:"IMPORT_CONGES_LIGNES",requestTypes:"PARAM_TYPES_DEMANDE",requestTypeMotifs:"PARAM_TYPE_MOTIFS"};
+const S={user:null,person:null,requests:[],myRequests:[],allRequests:[],motifs:[],resources:[],editing:null,motifEditing:null,isOwner:false,isAdmin:false,accessLevel:"",labels:[],labelsReady:false,managerLinks:[],managedResources:[],viewAs:null,debugEnabled:false,debugLog:[],presenceMappings:[],presenceMapReady:false,planningRows:[],planningReady:false,planningStart:null,menuOrder:[],menuOrderReady:false,syncParams:[],syncParamsReady:false,syncRequests:[],syncRequestsReady:false,planningParams:[],planningParamsReady:false,planningWeeks:null,planningSelectedResourceIds:[],planningKpiRules:[],planningKpiReady:false,planningAnnualTeam:"",planningAnnualYear:null,planningAnnualShowRealMotifs:false,annualPresenceShowRealMotifs:false,planningRequestStart:"",planningRequestEnd:"",importConfigRows:[],importDrafts:[],importOcrWords:[],importFileName:"",importDetectedCount:0,requestTypes:[],requestTypeMotifs:[],requestTypeConfigReady:false};
 const SYNC={host:"",cockpitDocId:"",apiKey:""};
 const DEBUG_KEY="rh_debug_enabled";
 function debugIsEnabled(){
@@ -266,6 +266,7 @@ async function identify(){
 async function load(){
   const [q,m,res]=await Promise.all([table(T.requests),table(T.motifs),table(T.resources)]);
   S.motifs=m; S.resources=res;
+  await loadRequestTypeConfig().catch(()=>{S.requestTypeConfigReady=false;S.requestTypes=[];S.requestTypeMotifs=[]});
   S.isAdmin=norm(F(S.person,"Profil","profil")).toUpperCase()==="ADMIN";
   applyNavigationPermissions();
   S.allRequests=q;
@@ -283,11 +284,11 @@ function motifCode(id){const r=S.motifs.find(x=>x.id===id);return r?norm(F(r,"Co
 // V1.29 — libellés administrables localement dans Grist
 const LABEL_DEFS=[
  ["nav.home","Menu","Accueil"],["nav.new","Menu","Nouvelle demande"],["nav.mine","Menu","Mes demandes"],["nav.planning","Menu","Planning présence"],["nav.importConges","Menu","Import congés"],["nav.all","Menu","Autres demandes"],
- ["nav.guides","Menu","Guides"],["nav.importConfig","Menu","Paramètres import congés"],["nav.resources","Menu","Ressources"],["nav.debug","Menu","Diagnostic"],["nav.planningParams","Menu","Paramètres planning"],["nav.motifs","Menu","Motifs RH"],["nav.presenceMap","Menu","Correspondance présence"],["nav.acl","Menu","ACL & Permissions"],["nav.labels","Menu","Libellés de l’application"],
+ ["nav.guides","Menu","Guides"],["nav.requestTypes","Menu","Types de demandes / Motifs"],["nav.importConfig","Menu","Paramètres import congés"],["nav.resources","Menu","Ressources"],["nav.debug","Menu","Diagnostic"],["nav.planningParams","Menu","Paramètres planning"],["nav.motifs","Menu","Motifs RH"],["nav.presenceMap","Menu","Correspondance présence"],["nav.acl","Menu","ACL & Permissions"],["nav.labels","Menu","Libellés de l’application"],
  ["section.space","Menu","MON ESPACE"],["section.documentation","Menu","DOCUMENTATION"],["section.admin","Menu","ADMINISTRATION"],
  ["brand.title","En-tête","Demandes RH"],["brand.subtitle","En-tête","Portail collaborateur"],["header.eyebrow","En-tête","ESPACE RH"],
  ["page.home","Pages","Bonjour"],["page.new","Pages","Nouvelle demande"],["page.mine","Pages","Mes demandes"],["page.planning","Pages","Planning présence"],["page.all","Pages","Autres demandes"],
- ["page.guides","Pages","Documentation"],["page.importConges","Pages","Import congés"],["page.importConfig","Pages","Paramètres import congés"],["page.resources","Pages","Ressources"],["page.debug","Pages","Diagnostic"],["page.planningParams","Pages","Paramètres planning"],["page.motifs","Pages","Motifs RH"],["page.presenceMap","Pages","Correspondance présence"],["page.acl","Pages","ACL & Permissions"],["page.sync","Pages","Synchronisation"],["page.labels","Pages","Libellés de l’application"],
+ ["page.guides","Pages","Documentation"],["page.requestTypes","Pages","Types de demandes / Motifs"],["page.importConges","Pages","Import congés"],["page.importConfig","Pages","Paramètres import congés"],["page.resources","Pages","Ressources"],["page.debug","Pages","Diagnostic"],["page.planningParams","Pages","Paramètres planning"],["page.motifs","Pages","Motifs RH"],["page.presenceMap","Pages","Correspondance présence"],["page.acl","Pages","ACL & Permissions"],["page.sync","Pages","Synchronisation"],["page.labels","Pages","Libellés de l’application"],
  ["home.pill","Accueil","Portail collaborateur"],["home.hero","Accueil","Gérez vos demandes simplement."],
  ["mine.pill","Mes demandes","SUIVI"],["mine.title","Mes demandes","Mes demandes"],["mine.subtitle","Mes demandes","Historique et état de traitement."],
  ["all.pill","Autres demandes","ADMIN"],["all.title","Autres demandes","Autres demandes"],
@@ -334,7 +335,7 @@ function applyLabels(root=document){
       const v=el.getAttribute(a); if(v&&replacements.has(v))el.setAttribute(a,replacements.get(v));
     });
   });
-  const navKeys={home:"nav.home",new:"nav.new",mine:"nav.mine",planning:"nav.planning",all:"nav.all",guideUser:"nav.guides",guideManager:"nav.guides",guideAdmin:"nav.guides",importConges:"nav.importConges",importConfig:"nav.importConfig",resources:"nav.resources",managers:"nav.managers",debug:"nav.debug",motifs:"nav.motifs",presenceMap:"nav.presenceMap",acl:"nav.acl",labels:"nav.labels",menuOrder:"nav.menuOrder",syncParams:"nav.syncParams",syncRequests:"nav.syncRequests",planningParams:"nav.planningParams"};
+  const navKeys={home:"nav.home",new:"nav.new",mine:"nav.mine",planning:"nav.planning",all:"nav.all",guideUser:"nav.guides",guideManager:"nav.guides",guideAdmin:"nav.guides",importConges:"nav.importConges",importConfig:"nav.importConfig",resources:"nav.resources",managers:"nav.managers",debug:"nav.debug",motifs:"nav.motifs",presenceMap:"nav.presenceMap",requestTypes:"nav.requestTypes",acl:"nav.acl",labels:"nav.labels",menuOrder:"nav.menuOrder",syncParams:"nav.syncParams",syncRequests:"nav.syncRequests",planningParams:"nav.planningParams"};
   Object.entries(navKeys).forEach(([view,key])=>{
     const span=document.querySelector(`.nav[data-view="${view}"] span`); if(span)span.textContent=L(key,span.textContent);
   });
@@ -364,6 +365,7 @@ const MENU_ORDER_DEFS={
     ["managers","Managers & Ressources"],
     ["motifs","Motifs RH"],
     ["presenceMap","Correspondance présence"],
+    ["requestTypes","Types de demandes / Motifs"],
     ["acl","ACL & Permissions"],
     ["debug","Diagnostic"],
     ["labels","Libellés de l’application"],
@@ -1054,6 +1056,7 @@ function showView(name){
   if(name==="guideManager"&&!managerGuideAllowed())return;
   if(name==="guideAdmin"&&!S.isOwner)return;
   if(["resources","motifs","presenceMap","acl","sync"].includes(name)&&!S.isOwner)return;
+  if(name==="requestTypes"&&!(S.isAdmin||S.isOwner))return;
   if(name==="managers"&&!(S.isAdmin||S.isOwner))return;
   if(name==="labels"&&!(S.isAdmin||S.isOwner))return;
   if(name==="menuOrder"&&!(S.isAdmin||S.isOwner))return;
@@ -1063,8 +1066,9 @@ function showView(name){
   document.querySelectorAll(".nav").forEach(v=>v.classList.remove("active"));
   document.getElementById(`view-${name}`)?.classList.add("active");
   document.querySelector(`.nav[data-view="${name}"]`)?.classList.add("active");
-  const titles={home:["page.home","Bonjour"],new:["page.new","Nouvelle demande"],mine:["page.mine","Mes demandes"],planning:["page.planning","Planning présence"],all:["page.all","Autres demandes"],guideUser:["page.guides","Guide utilisateur"],guideManager:["page.guides","Guide manager"],guideAdmin:["page.guides","Guide administrateur"],resources:["page.resources","Ressources"],motifs:["page.motifs","Motifs RH"],presenceMap:["page.presenceMap","Correspondance présence"],acl:["page.acl","ACL & Permissions"],sync:["page.sync","Synchronisation"],managers:["page.managers","Managers & Ressources"],labels:["page.labels","Libellés de l’application"],menuOrder:["page.menuOrder","Ordre des menus"],syncParams:["page.syncParams","Paramètres de synchro"],syncRequests:["page.syncRequests","Demandes de synchro"],planningParams:["page.planningParams","Paramètres planning"]};
+  const titles={home:["page.home","Bonjour"],new:["page.new","Nouvelle demande"],mine:["page.mine","Mes demandes"],planning:["page.planning","Planning présence"],all:["page.all","Autres demandes"],guideUser:["page.guides","Guide utilisateur"],guideManager:["page.guides","Guide manager"],guideAdmin:["page.guides","Guide administrateur"],resources:["page.resources","Ressources"],motifs:["page.motifs","Motifs RH"],presenceMap:["page.presenceMap","Correspondance présence"],requestTypes:["page.requestTypes","Types de demandes / Motifs"],acl:["page.acl","ACL & Permissions"],sync:["page.sync","Synchronisation"],managers:["page.managers","Managers & Ressources"],labels:["page.labels","Libellés de l’application"],menuOrder:["page.menuOrder","Ordre des menus"],syncParams:["page.syncParams","Paramètres de synchro"],syncRequests:["page.syncRequests","Demandes de synchro"],planningParams:["page.planningParams","Paramètres planning"]};
   if(name==="presenceMap")setTimeout(()=>renderPresenceMapAdmin().catch(showPresenceMapError),0);
+  if(name==="requestTypes")setTimeout(()=>renderRequestTypeAdmin().catch(e=>showRequestTypeMsg(e?.message||String(e),"danger")),0);
   if(name==="importConges")setTimeout(()=>renderImportConges().catch(e=>showImportMsg(e?.message||String(e),"danger")),0);
   if(name==="importConfig")setTimeout(()=>renderImportConfigAdmin().catch(e=>showImportConfigMsg(e?.message||String(e),"danger")),0);
   if(name==="planning")setTimeout(()=>loadPlanning().catch(showPlanningError),0);
@@ -2014,6 +2018,133 @@ function setPlanningStartDate(value){
 function resetPlanningToday(){S.planningStart=localIsoToday();renderPlanning()}
 
 // V1.52 — correspondance Motifs RH -> impact feuille de présence
+
+// ======================================================
+// MODIF V2.14 - TYPES DE DEMANDES / MOTIFS PARAMETRABLES - DEBUT
+// ======================================================
+const DEFAULT_REQUEST_TYPES=[
+  {Code:"CONGE",Libelle:"Congé",Action:"DEMANDE",Actif:true,Ordre:10},
+  {Code:"TELETRAVAIL",Libelle:"Télétravail",Action:"DEMANDE",Actif:true,Ordre:20},
+  {Code:"ABSENCE",Libelle:"Absence",Action:"DEMANDE",Actif:true,Ordre:30},
+  {Code:"ANNULATION",Libelle:"Annulation de congé",Action:"ANNULATION",Actif:true,Ordre:40}
+];
+async function requestTypeConfigTablesExist(){
+  try{await Promise.all([grist.docApi.fetchTable(T.requestTypes),grist.docApi.fetchTable(T.requestTypeMotifs)]);return true}catch{return false}
+}
+async function loadRequestTypeConfig(){
+  const exists=await requestTypeConfigTablesExist();
+  S.requestTypeConfigReady=exists;
+  if(!exists){S.requestTypes=[];S.requestTypeMotifs=[];return false}
+  const [types,maps]=await Promise.all([table(T.requestTypes),table(T.requestTypeMotifs)]);
+  S.requestTypes=types;S.requestTypeMotifs=maps;return true;
+}
+function activeRequestTypes(){
+  if(!S.requestTypeConfigReady)return DEFAULT_REQUEST_TYPES.slice();
+  return (S.requestTypes||[]).filter(r=>F(r,"Actif")!==false).map(r=>({
+    id:r.id,Code:norm(F(r,"Code")).toUpperCase(),Libelle:norm(F(r,"Libelle"))||norm(F(r,"Code")),Action:norm(F(r,"Action")).toUpperCase()||"DEMANDE",Actif:true,Ordre:Number(F(r,"Ordre")||0)
+  })).filter(x=>x.Code).sort((a,b)=>a.Ordre-b.Ordre||a.Libelle.localeCompare(b.Libelle,"fr"));
+}
+function requestTypeDef(code){return activeRequestTypes().find(x=>x.Code===norm(code).toUpperCase())||null}
+function isConfiguredCancellationType(code){const c=norm(code).toUpperCase();return c==="ANNULATION"||requestTypeDef(c)?.Action==="ANNULATION"}
+function requestTypeLabel(code){return requestTypeDef(code)?.Libelle||norm(code)||"—"}
+function motifsForRequestType(typeCode){
+  const code=norm(typeCode).toUpperCase();
+  const activeMotifs=(S.motifs||[]).filter(r=>F(r,"Actif","actif")!==false);
+  if(isConfiguredCancellationType(code))return activeMotifs.filter(r=>norm(F(r,"Code")).toUpperCase()==="P");
+  if(!S.requestTypeConfigReady)return activeMotifs;
+  const allowed=(S.requestTypeMotifs||[]).filter(r=>F(r,"Actif")!==false&&norm(F(r,"Type_Code")).toUpperCase()===code)
+    .sort((a,b)=>Number(F(a,"Ordre")||0)-Number(F(b,"Ordre")||0));
+  const ids=[];for(const r of allowed){const id=rid(F(r,"Motif"));if(id&&!ids.includes(id))ids.push(id)}
+  return ids.map(id=>activeMotifs.find(m=>Number(m.id)===Number(id))).filter(Boolean);
+}
+function populateRequestTypeSelect(preferred=""){
+  const sel=$("type");if(!sel)return;
+  const current=norm(preferred||sel.value).toUpperCase();
+  const defs=activeRequestTypes();
+  sel.innerHTML=defs.map(x=>`<option value="${esc(x.Code)}">${esc(x.Libelle)}</option>`).join("");
+  if(current&&defs.some(x=>x.Code===current))sel.value=current;
+  else if(defs.length)sel.value=defs[0].Code;
+}
+async function initRequestTypeTables(){
+  if(!(S.isAdmin||S.isOwner))throw new Error("Droits insuffisants.");
+  const actions=[];
+  try{await grist.docApi.fetchTable(T.requestTypes)}catch{actions.push(["AddTable",T.requestTypes,[
+    {id:"Code",type:"Text",label:"Code"},{id:"Libelle",type:"Text",label:"Libellé affiché"},{id:"Action",type:"Text",label:"Action"},{id:"Actif",type:"Bool",label:"Actif"},{id:"Ordre",type:"Numeric",label:"Ordre"}
+  ]])}
+  try{await grist.docApi.fetchTable(T.requestTypeMotifs)}catch{actions.push(["AddTable",T.requestTypeMotifs,[
+    {id:"Type_Code",type:"Text",label:"Type"},{id:"Motif",type:`Ref:${T.motifs}`,label:"Motif RH"},{id:"Actif",type:"Bool",label:"Actif"},{id:"Ordre",type:"Numeric",label:"Ordre"}
+  ]])}
+  if(actions.length)await grist.docApi.applyUserActions(actions);
+  await loadRequestTypeConfig();
+  let types=S.requestTypes||[];
+  const typeCodes=new Set(types.map(r=>norm(F(r,"Code")).toUpperCase()));
+  const add=[];DEFAULT_REQUEST_TYPES.forEach(x=>{if(!typeCodes.has(x.Code))add.push(["AddRecord",T.requestTypes,null,x])});
+  if(add.length)await grist.docApi.applyUserActions(add);
+  await loadRequestTypeConfig();
+  // Initialisation compatible avec l'existant : tous les motifs actifs restent disponibles
+  // pour les trois types standards. ANNULATION n'accepte que le motif de code P.
+  const existing=new Set((S.requestTypeMotifs||[]).map(r=>`${norm(F(r,"Type_Code")).toUpperCase()}:${rid(F(r,"Motif"))}`));
+  const mapActions=[];const motifs=(S.motifs||[]).filter(r=>F(r,"Actif","actif")!==false);
+  for(const code of ["CONGE","TELETRAVAIL","ABSENCE"]){for(const m of motifs){const k=`${code}:${m.id}`;if(!existing.has(k))mapActions.push(["AddRecord",T.requestTypeMotifs,null,{Type_Code:code,Motif:m.id,Actif:true,Ordre:Number(m.id)}])}}
+  const p=motifs.find(m=>norm(F(m,"Code")).toUpperCase()==="P");if(p&&!existing.has(`ANNULATION:${p.id}`))mapActions.push(["AddRecord",T.requestTypeMotifs,null,{Type_Code:"ANNULATION",Motif:p.id,Actif:true,Ordre:10}]);
+  if(mapActions.length)await grist.docApi.applyUserActions(mapActions);
+  await loadRequestTypeConfig();render();await renderRequestTypeAdmin();showRequestTypeMsg("Tables initialisées / complétées.","success");
+}
+function showRequestTypeMsg(text,kind="success"){
+  const el=$("requestTypeMsg");if(!el)return;el.textContent=text;el.className=`alert ${kind}`;el.classList.remove("hidden");
+}
+async function renderRequestTypeAdmin(){
+  const exists=await loadRequestTypeConfig();
+  $("requestTypeSetup")?.classList.remove("hidden");
+  $("requestTypeManager")?.classList.toggle("hidden",!exists);
+  const state=$("requestTypeSetupText");if(state)state.innerHTML=exists?`<strong>${esc(T.requestTypes)}</strong> et <strong>${esc(T.requestTypeMotifs)}</strong> sont disponibles.`:`Les tables de paramétrage n’existent pas encore.`;
+  if(!exists)return;
+  const tbody=$("requestTypeRows");if(tbody){tbody.innerHTML=(S.requestTypes||[]).slice().sort((a,b)=>Number(F(a,"Ordre")||0)-Number(F(b,"Ordre")||0)).map(r=>`<tr data-request-type-id="${r.id}"><td><input data-rt-code value="${esc(norm(F(r,"Code")))}" maxlength="40"></td><td><input data-rt-label value="${esc(norm(F(r,"Libelle")))}"></td><td><select data-rt-action><option value="DEMANDE" ${norm(F(r,"Action")).toUpperCase()!=="ANNULATION"?"selected":""}>Demande</option><option value="ANNULATION" ${norm(F(r,"Action")).toUpperCase()==="ANNULATION"?"selected":""}>Annulation</option></select></td><td><input data-rt-order type="number" value="${Number(F(r,"Ordre")||0)}"></td><td><input data-rt-active type="checkbox" ${F(r,"Actif")!==false?"checked":""}></td><td><button class="secondary" data-rt-save="${r.id}">Enregistrer</button> <button class="secondary" data-rt-del="${r.id}">Supprimer</button></td></tr>`).join("")}
+  const typeSel=$("requestTypeMapType");if(typeSel)typeSel.innerHTML=activeRequestTypes().map(x=>`<option value="${esc(x.Code)}">${esc(x.Libelle)}</option>`).join("");
+  const motifSel=$("requestTypeMapMotif");if(motifSel)motifSel.innerHTML=(S.motifs||[]).filter(r=>F(r,"Actif","actif")!==false).map(r=>`<option value="${r.id}">${esc(motifCode(r.id)||motifName(r.id))} · ${esc(motifName(r.id))}</option>`).join("");
+  const maps=$("requestTypeMotifRows");if(maps)maps.innerHTML=(S.requestTypeMotifs||[]).slice().sort((a,b)=>norm(F(a,"Type_Code")).localeCompare(norm(F(b,"Type_Code")),"fr")||Number(F(a,"Ordre")||0)-Number(F(b,"Ordre")||0)).map(r=>`<tr><td>${esc(requestTypeLabel(F(r,"Type_Code")))}</td><td><strong>${esc(motifCode(rid(F(r,"Motif")))||"—")}</strong> · ${esc(motifName(rid(F(r,"Motif"))))}</td><td>${Number(F(r,"Ordre")||0)}</td><td>${F(r,"Actif")!==false?"Actif":"Inactif"}</td><td><button class="secondary" data-rtm-del="${r.id}">Supprimer</button></td></tr>`).join("");
+  document.querySelectorAll("[data-rt-save]").forEach(b=>b.onclick=()=>saveRequestTypeRow(Number(b.dataset.rtSave)).catch(e=>showRequestTypeMsg(e?.message||String(e),"danger")));
+  document.querySelectorAll("[data-rt-del]").forEach(b=>b.onclick=()=>deleteRequestTypeRow(Number(b.dataset.rtDel)).catch(e=>showRequestTypeMsg(e?.message||String(e),"danger")));
+  document.querySelectorAll("[data-rtm-del]").forEach(b=>b.onclick=()=>deleteRequestTypeMotif(Number(b.dataset.rtmDel)).catch(e=>showRequestTypeMsg(e?.message||String(e),"danger")));
+}
+async function addRequestTypeRow(){
+  const code=norm($("newRequestTypeCode")?.value).toUpperCase(),label=norm($("newRequestTypeLabel")?.value),action=norm($("newRequestTypeAction")?.value).toUpperCase()||"DEMANDE",order=Number($("newRequestTypeOrder")?.value||0);
+  if(!code||!label)throw new Error("Code et libellé obligatoires.");
+  if((S.requestTypes||[]).some(r=>norm(F(r,"Code")).toUpperCase()===code))throw new Error(`Le type ${code} existe déjà.`);
+  await grist.getTable(T.requestTypes).create({fields:{Code:code,Libelle:label,Action:action,Actif:true,Ordre:order}});await renderRequestTypeAdmin();render();
+}
+async function saveRequestTypeRow(id){
+  const tr=document.querySelector(`[data-request-type-id="${id}"]`);if(!tr)return;
+  const code=norm(tr.querySelector("[data-rt-code]")?.value).toUpperCase(),label=norm(tr.querySelector("[data-rt-label]")?.value),action=norm(tr.querySelector("[data-rt-action]")?.value).toUpperCase(),order=Number(tr.querySelector("[data-rt-order]")?.value||0),active=!!tr.querySelector("[data-rt-active]")?.checked;
+  if(!code||!label)throw new Error("Code et libellé obligatoires.");
+  const old=(S.requestTypes||[]).find(r=>Number(r.id)===id);const oldCode=norm(F(old||{},"Code")).toUpperCase();
+  await grist.getTable(T.requestTypes).update({id,fields:{Code:code,Libelle:label,Action:action,Actif:active,Ordre:order}});
+  if(oldCode&&oldCode!==code){for(const m of (S.requestTypeMotifs||[]).filter(r=>norm(F(r,"Type_Code")).toUpperCase()===oldCode))await grist.getTable(T.requestTypeMotifs).update({id:m.id,fields:{Type_Code:code}})}
+  await renderRequestTypeAdmin();render();showRequestTypeMsg("Type enregistré.","success");
+}
+async function deleteRequestTypeRow(id){
+  const row=(S.requestTypes||[]).find(r=>Number(r.id)===id);if(!row)return;const code=norm(F(row,"Code")).toUpperCase();
+  if(isConfiguredCancellationType(code))throw new Error("Un type d’annulation est protégé car il porte la règle de retour à P. Désactivez-le plutôt que de le supprimer.");
+  if(!confirm(`Supprimer le type ${requestTypeLabel(code)} et ses correspondances ?`))return;
+  const maps=(S.requestTypeMotifs||[]).filter(r=>norm(F(r,"Type_Code")).toUpperCase()===code);if(maps.length)await grist.docApi.applyUserActions(maps.map(r=>["RemoveRecord",T.requestTypeMotifs,r.id]));
+  await grist.docApi.applyUserActions([["RemoveRecord",T.requestTypes,id]]);await renderRequestTypeAdmin();render();
+}
+async function addRequestTypeMotif(){
+  const type=norm($("requestTypeMapType")?.value).toUpperCase(),motifId=Number($("requestTypeMapMotif")?.value||0),order=Number($("requestTypeMapOrder")?.value||0);
+  if(!type||!motifId)throw new Error("Type et motif obligatoires.");
+  if(isConfiguredCancellationType(type)&&norm(motifCode(motifId)).toUpperCase()!=="P")throw new Error("Un type d’action ANNULATION ne peut être associé qu’au motif de code P.");
+  if((S.requestTypeMotifs||[]).some(r=>F(r,"Actif")!==false&&norm(F(r,"Type_Code")).toUpperCase()===type&&rid(F(r,"Motif"))===motifId))throw new Error("Cette correspondance existe déjà.");
+  await grist.getTable(T.requestTypeMotifs).create({fields:{Type_Code:type,Motif:motifId,Actif:true,Ordre:order}});await renderRequestTypeAdmin();render();
+}
+async function deleteRequestTypeMotif(id){
+  const row=(S.requestTypeMotifs||[]).find(r=>Number(r.id)===id);if(!row)return;
+  if(isConfiguredCancellationType(F(row,"Type_Code"))&&norm(motifCode(rid(F(row,"Motif")))).toUpperCase()==="P")throw new Error("La correspondance d’annulation → P est protégée.");
+  await grist.docApi.applyUserActions([["RemoveRecord",T.requestTypeMotifs,id]]);await renderRequestTypeAdmin();render();
+}
+// ======================================================
+// MODIF V2.14 - TYPES DE DEMANDES / MOTIFS PARAMETRABLES - FIN
+// ======================================================
+
 async function presenceMapTableExists(){
   try{await grist.docApi.fetchTable(T.presenceMap);return true}catch{return false}
 }
@@ -2219,42 +2350,18 @@ async function validateCancellationPlanning(resourceId,startIso,endIso){
 // ======================================================
 function syncNewRequestTypeUi(){
   const type=norm($("type")?.value).toUpperCase();
-  const motif=$("motif");
-  if(!motif)return;
-  // ======================================================
-  // MODIF V2.12 - AFFICHAGE EXPLICITE DU MOTIF P - DEBUT
-  // ======================================================
-  if(type==="ANNULATION"){
-    try{
-      const worked=workedMotifForCancellation();
-      const wid=String(worked.id);
-      // Garantit que le motif cible est visible même si la liste a été reconstruite/filtrée.
-      if(![...motif.options].some(o=>o.value===wid)){
-        const opt=document.createElement("option");
-        opt.value=wid;
-        opt.textContent=`${norm(F(worked,"Code"))||"P"} · ${norm(F(worked,"Libelle"))||"Présence"}`;
-        motif.appendChild(opt);
-      }
-      motif.value=wid;
-      motif.disabled=true;
-      motif.title="L’annulation remet automatiquement la période en présence (P).";
-    }catch(e){
-      motif.innerHTML='<option value="">⚠ Motif de code P non configuré</option>';
-      motif.value="";
-      motif.disabled=true;
-      motif.title=e?.message||"Configurez un motif actif dont le code est P dans Motifs_RH.";
-    }
+  const motif=$("motif");if(!motif)return;
+  const current=motif.value;
+  const allowed=motifsForRequestType(type);
+  motif.innerHTML='<option value="">— Choisir —</option>'+allowed.map(r=>`<option value="${r.id}">${esc(motifName(r.id))}</option>`).join("");
+  if(isConfiguredCancellationType(type)){
+    const p=allowed.find(r=>norm(F(r,"Code")).toUpperCase()==="P");
+    if(p){motif.value=String(p.id);motif.disabled=true;motif.title="L’annulation remet automatiquement la période en présence (P)."}
+    else{motif.innerHTML='<option value="">⚠ Motif de code P non configuré</option>';motif.value="";motif.disabled=true;motif.title="Configurez un motif actif dont le code est P dans Motifs_RH."}
   }else{
-    // Reconstruit la liste normale si on revient d'Annulation vers un autre type.
-    const current=motif.value;
-    motif.innerHTML='<option value="">— Choisir —</option>'+S.motifs.filter(r=>F(r,"Actif","actif")!==false).map(r=>`<option value="${r.id}">${esc(motifName(r.id))}</option>`).join("");
-    if([...motif.options].some(o=>o.value===current))motif.value=current;
-    motif.disabled=false;
-    motif.title="";
+    if(allowed.some(r=>String(r.id)===String(current)))motif.value=current;
+    motif.disabled=false;motif.title="";
   }
-  // ======================================================
-  // MODIF V2.12 - AFFICHAGE EXPLICITE DU MOTIF P - FIN
-  // ======================================================
 }
 // ======================================================
 // MODIF V2.11 - ANNULATION DANS NOUVELLE DEMANDE - FIN
@@ -2282,7 +2389,8 @@ function render(){
   $("identity").textContent=S.viewAs?`${realIdentity} · Vue lecture seule : ${managerTargetLabel(S.viewAs.id)}`:realIdentity;
   applyViewAs();
   $("setup").classList.add("hidden");$("app").classList.remove("hidden");$("fatal").classList.add("hidden");
-  $("motif").innerHTML='<option value="">— Choisir —</option>'+S.motifs.filter(r=>F(r,"Actif","actif")!==false).map(r=>`<option value="${r.id}">${esc(motifName(r.id))}</option>`).join("");
+  populateRequestTypeSelect($("type")?.value);
+  syncNewRequestTypeUi();
   $("kw").textContent=S.myRequests.filter(r=>st(r)==="EN_ATTENTE").length;
   $("kv").textContent=S.myRequests.filter(r=>st(r)==="VALIDEE").length;
   $("kr").textContent=S.myRequests.filter(r=>st(r)==="REFUSEE").length;
@@ -2338,22 +2446,24 @@ function render(){
   document.querySelectorAll("[data-ca]").forEach(b=>b.onclick=()=>openCancellationRequest(+b.dataset.ca));
   renderAdmin();
 }
-function reset(){S.editing=null;$("formTitle").textContent="Nouvelle demande";$("save").textContent="Envoyer";$("type").value="CONGE";$("motif").value="";$("start").value="";$("end").value="";$("start").min=todayIso();$("end").min=todayIso();$("comment").value="";$("cancelEdit").classList.add("hidden");syncNewRequestTypeUi()}
-function edit(id){const r=S.myRequests.find(x=>x.id===id);if(!r||st(r)!=="EN_ATTENTE")return;S.editing=id;$("formTitle").textContent="Modifier ma demande";$("save").textContent="Enregistrer";$("type").value=F(r,"Type")||"CONGE";$("motif").value=rid(F(r,"Motif"));const iso=v=>new Date(Number(v)*1000).toISOString().slice(0,10);$("start").value=iso(F(r,"Date_Debut"));$("end").value=iso(F(r,"Date_Fin"));$("comment").value=F(r,"Commentaire_Demandeur")||"";$("cancelEdit").classList.remove("hidden");syncNewRequestTypeUi()}
+function reset(){S.editing=null;$("formTitle").textContent="Nouvelle demande";$("save").textContent="Envoyer";populateRequestTypeSelect("CONGE");$("motif").value="";$("start").value="";$("end").value="";$("start").min=todayIso();$("end").min=todayIso();$("comment").value="";$("cancelEdit").classList.add("hidden");syncNewRequestTypeUi()}
+function edit(id){const r=S.myRequests.find(x=>x.id===id);if(!r||st(r)!=="EN_ATTENTE")return;S.editing=id;$("formTitle").textContent="Modifier ma demande";$("save").textContent="Enregistrer";populateRequestTypeSelect(F(r,"Type")||"CONGE");$("motif").value=rid(F(r,"Motif"));const iso=v=>new Date(Number(v)*1000).toISOString().slice(0,10);$("start").value=iso(F(r,"Date_Debut"));$("end").value=iso(F(r,"Date_Fin"));$("comment").value=F(r,"Commentaire_Demandeur")||"";$("cancelEdit").classList.remove("hidden");syncNewRequestTypeUi()}
 async function save(){
   const a=$("start").value,b=$("end").value,type=norm($("type").value).toUpperCase();
   let m=+$("motif").value;
   if(!a||!b)return msg("Période obligatoire.");
+  if(S.requestTypeConfigReady&&!requestTypeDef(type))return msg("Ce type de demande n’est pas actif ou n’est plus configuré.");
   // ======================================================
   // MODIF V2.11 - ANNULATION DANS NOUVELLE DEMANDE - DEBUT
   // ======================================================
-  if(type==="ANNULATION"){
+  if(isConfiguredCancellationType(type)){
     try{
       if(!S.person)throw new Error(`Aucune ressource associée à ${S.user?.email||"l'utilisateur connecté"}.`);
       await validateCancellationPlanning(Number(S.person.id),a,b);
       m=workedMotifForCancellation().id;
     }catch(e){return msg(e?.message||String(e));}
   }else if(!m)return msg("Motif et période obligatoires.");
+  else if(S.requestTypeConfigReady&&!motifsForRequestType(type).some(x=>Number(x.id)===Number(m)))return msg("Ce motif n’est pas autorisé pour le type de demande sélectionné.");
   // ======================================================
   // MODIF V2.11 - ANNULATION DANS NOUVELLE DEMANDE - FIN
   // ======================================================
@@ -2367,7 +2477,7 @@ async function save(){
   if(b<a)return msg("La date de fin doit être ≥ à la date de début.");
   const currentResourceId=S.editing?rid(F(S.myRequests.find(x=>x.id===S.editing)||{},"Demandeur")):Number(S.person?.id||0);
   const fields={Type:type,Date_Debut:ep(a),Date_Fin:ep(b),Motif:m,Motif_Code:motifCode(m),Commentaire_Demandeur:$("comment").value.trim(),Date_Modification:Math.floor(Date.now()/1000),AutoValidation:autoValidationForResourceId(currentResourceId)};
-  if(type==="ANNULATION")fields.Type_Action="ANNULATION";
+  if(isConfiguredCancellationType(type))fields.Type_Action="ANNULATION";
   const tab=grist.getTable(T.requests);
   if(S.editing){
     const r=S.myRequests.find(x=>x.id===S.editing);if(!r||st(r)!=="EN_ATTENTE")throw new Error("Demande non modifiable.");
@@ -2513,6 +2623,10 @@ async function boot(){
   if($("planningForecastColor")) $("planningForecastColor").oninput=e=>syncPlanningForecastColorUi(e.target.value);
   if($("planningForecastColorHex")){ $("planningForecastColorHex").oninput=e=>{const raw=norm(e.target.value).toUpperCase();e.target.value=raw;if(validHexColor(raw))syncPlanningForecastColorUi(raw);}; $("planningForecastColorHex").onblur=e=>{if(!syncPlanningForecastColorUi(e.target.value))syncPlanningForecastColorUi(forecastColor());}; }
   if($("planningForecastColorDefault")) $("planningForecastColorDefault").onclick=()=>syncPlanningForecastColorUi("#FFD54F");
+  if($("initRequestTypeTablesBtn")) $("initRequestTypeTablesBtn").onclick=()=>initRequestTypeTables().catch(e=>showRequestTypeMsg(e?.message||String(e),"danger"));
+  if($("refreshRequestTypesBtn")) $("refreshRequestTypesBtn").onclick=()=>renderRequestTypeAdmin().catch(e=>showRequestTypeMsg(e?.message||String(e),"danger"));
+  if($("addRequestTypeBtn")) $("addRequestTypeBtn").onclick=()=>addRequestTypeRow().catch(e=>showRequestTypeMsg(e?.message||String(e),"danger"));
+  if($("addRequestTypeMotifBtn")) $("addRequestTypeMotifBtn").onclick=()=>addRequestTypeMotif().catch(e=>showRequestTypeMsg(e?.message||String(e),"danger"));
   if($("initPlanningKpiBtn")) $("initPlanningKpiBtn").onclick=()=>ensurePlanningKpiTable().then(loadPlanningKpiRules).catch(e=>showSyncAdminMsg("planningParamsMsg",e?.message||String(e),"danger"));
   if($("initImportTablesBtn")) $("initImportTablesBtn").onclick=()=>ensureImportTables().then(renderImportConfigAdmin).then(()=>showImportConfigMsg("Tables d’import initialisées / complétées.")).catch(e=>showImportConfigMsg(e?.message||String(e),"danger"));
   if($("addImportConfigRowBtn")) $("addImportConfigRowBtn").onclick=()=>addImportConfigRow().catch(e=>showImportConfigMsg(e?.message||String(e),"danger"));
@@ -2655,7 +2769,7 @@ document.addEventListener("DOMContentLoaded", () => {
   const groups = {
     space: ["home","new","mine","planning","all"],
     docs: ["guideUser","guideManager","guideAdmin"],
-    admin: ["resources","managers","motifs","presenceMap","acl","labels","debug","menuOrder","syncParams","syncRequests","planningParams","sync"]
+    admin: ["resources","managers","motifs","presenceMap","requestTypes","acl","labels","debug","menuOrder","syncParams","syncRequests","planningParams","sync"]
   };
 
   const applyAccordion = (open) => {
