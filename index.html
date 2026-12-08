@@ -1,6 +1,6 @@
 <!doctype html>
 <html lang="fr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Demandes RH · V2.10</title><link rel="stylesheet" href="styles.css">
+<title>Demandes RH · V2.11</title><link rel="stylesheet" href="styles.css">
 <script src="https://docs.getgrist.com/grist-plugin-api.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/tesseract.js@4.1.4/dist/tesseract.min.js"></script></head>
 <body>
@@ -9,11 +9,11 @@
 
   <div class="brand">
 <!-- ======================================================
-MODIF V2.10 - VERSION AFFICHEE - DEBUT
+MODIF V2.11 - VERSION AFFICHEE - DEBUT
 ====================================================== -->
-<div class="version version-brand">V2.10</div>
+<div class="version version-brand">V2.11</div>
 <!-- ======================================================
-MODIF V2.10 - VERSION AFFICHEE - FIN
+MODIF V2.11 - VERSION AFFICHEE - FIN
 ====================================================== --><div class="mark">RH</div><div class="brand-copy"><strong>Demandes RH</strong><small>Portail collaborateur</small></div><button id="sidebarToggle" class="sidebar-toggle" type="button" aria-label="Développer le menu" aria-expanded="false" title="Développer le menu">›</button></div>
   <div class="nav-title" data-accordion="space">MON ESPACE <span class="acc-chevron">⌄</span></div>
   <button class="accordion-item accordion-space nav active" data-view="home">⌂ <span>Accueil</span></button>
@@ -66,7 +66,13 @@ MODIF V2.10 - VERSION AFFICHEE - FIN
 <section id="view-new" class="view">
  <div class="pagehead"><div><span class="pill">DEMANDE</span><h2 id="formTitle">Nouvelle demande</h2><p>Renseignez la période et le motif. Votre manager recevra la demande après synchronisation.</p></div></div>
  <div class="card formcard"><div class="formgrid">
-  <label>Type<select id="type"><option value="CONGE">Congé</option><option value="TELETRAVAIL">Télétravail</option><option value="ABSENCE">Absence</option></select></label>
+  <!-- ======================================================
+  MODIF V2.11 - TYPE ANNULATION - DEBUT
+  ====================================================== -->
+  <label>Type<select id="type"><option value="CONGE">Congé</option><option value="TELETRAVAIL">Télétravail</option><option value="ABSENCE">Absence</option><option value="ANNULATION">Annulation de congé</option></select></label>
+  <!-- ======================================================
+  MODIF V2.11 - TYPE ANNULATION - FIN
+  ====================================================== -->
   <label>Motif<select id="motif"></select></label>
   <label>Date de début<input id="start" type="date"></label><label>Date de fin<input id="end" type="date"></label>
   <label class="wide">Commentaire<textarea id="comment" rows="4" placeholder="Informations complémentaires…"></textarea></label>

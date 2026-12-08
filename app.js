@@ -1,4 +1,4 @@
-const VERSION="V2.10";
+const VERSION="V2.11";
 const T={requests:"Demandes_RH",resources:"Ressources",motifs:"Motifs_RH",admins:"ADMIN_PORTAIL",labels:"PARAM_LIBELLES",managerResources:"Managers_Ressources",identity:"SESSION_IDENTITE",presenceMap:"PARAM_MOTIFS_PRESENCE",planning:"PLANNING_PRESENCE",menuOrder:"PARAM_MENU_ORDRE",syncParams:"PARAM_SYNCHRO",syncRequests:"DEMANDES_SYNCHRO",planningParams:"PARAM_PLANNING",planningKpis:"PARAM_PLANNING_INDICATEURS",importConfig:"PARAM_IMPORT_CONGES",importRuns:"IMPORT_CONGES",importLines:"IMPORT_CONGES_LIGNES"};
 const S={user:null,person:null,requests:[],myRequests:[],allRequests:[],motifs:[],resources:[],editing:null,motifEditing:null,isOwner:false,isAdmin:false,accessLevel:"",labels:[],labelsReady:false,managerLinks:[],managedResources:[],viewAs:null,debugEnabled:false,debugLog:[],presenceMappings:[],presenceMapReady:false,planningRows:[],planningReady:false,planningStart:null,menuOrder:[],menuOrderReady:false,syncParams:[],syncParamsReady:false,syncRequests:[],syncRequestsReady:false,planningParams:[],planningParamsReady:false,planningWeeks:null,planningSelectedResourceIds:[],planningKpiRules:[],planningKpiReady:false,planningAnnualTeam:"",planningAnnualYear:null,planningAnnualShowRealMotifs:false,annualPresenceShowRealMotifs:false,planningRequestStart:"",planningRequestEnd:"",importConfigRows:[],importDrafts:[],importOcrWords:[],importFileName:"",importDetectedCount:0};
 const SYNC={host:"",cockpitDocId:"",apiKey:""};
@@ -159,7 +159,14 @@ const canRequestCancellation=r=>{
   if(presenceTypeForMotif(rid(F(r,"Motif")))!=="ABSENCE")return false;
   const end=Number(F(r,"Date_Fin")||0)*1000;
   if(!end||end<todayStart())return false;
-  const pending=(S.myRequests||[]).some(x=>isCancellationRequest(x)&&rid(F(x,"Demande_Origine"))===Number(r.id)&&st(x)==="EN_ATTENTE");
+  // ======================================================
+  // MODIF V2.11 - OWNER / ANNULATION - DEBUT
+  // ======================================================
+  const pool=S.isOwner?(S.allRequests||[]):(S.myRequests||[]);
+  const pending=pool.some(x=>isCancellationRequest(x)&&rid(F(x,"Demande_Origine"))===Number(r.id)&&st(x)==="EN_ATTENTE");
+  // ======================================================
+  // MODIF V2.11 - OWNER / ANNULATION - FIN
+  // ======================================================
   return !pending;
 };
 function rows(t){const ids=t.id||[];return ids.map((id,i)=>{const r={id};for(const k of Object.keys(t))if(k!=="id")r[k]=t[k]?.[i];return r})}
@@ -2192,6 +2199,33 @@ async function validateCancellationPlanning(resourceId,startIso,endIso){
 // MODIF V2.10 - ANNULATION = RETOUR A P - FIN
 // ======================================================
 
+// ======================================================
+// MODIF V2.11 - ANNULATION DANS NOUVELLE DEMANDE - DEBUT
+// ======================================================
+function syncNewRequestTypeUi(){
+  const type=norm($("type")?.value).toUpperCase();
+  const motif=$("motif");
+  if(!motif)return;
+  if(type==="ANNULATION"){
+    try{
+      const worked=workedMotifForCancellation();
+      motif.value=String(worked.id);
+      motif.disabled=true;
+      motif.title="L’annulation remet automatiquement la période en présence (P).";
+    }catch(_e){
+      motif.value="";
+      motif.disabled=true;
+      motif.title="Configurez un motif JOUR_TRAVAILLE / P dans Correspondance présence.";
+    }
+  }else{
+    motif.disabled=false;
+    motif.title="";
+  }
+}
+// ======================================================
+// MODIF V2.11 - ANNULATION DANS NOUVELLE DEMANDE - FIN
+// ======================================================
+
 async function adminSyncResources(){
   if(!S.isOwner)return;
   try{await load();showView("resources")}catch(e){fatal(e)}
@@ -2219,15 +2253,15 @@ function render(){
   $("kv").textContent=S.myRequests.filter(r=>st(r)==="VALIDEE").length;
   $("kr").textContent=S.myRequests.filter(r=>st(r)==="REFUSEE").length;
   const resourceById=id=>(S.resources||[]).find(x=>Number(x.id)===Number(id));
-  const makeRows=(items,actions=true,showResource=false)=>items.length?items.map(r=>{
+  const makeRows=(items,actions=true,showResource=false,cancellationOnly=false)=>items.length?items.map(r=>{
     const editable=st(r)==="EN_ATTENTE"&&!isCancellationRequest(r);
     const cancellable=canCancel(r);
     const cancellationRequestable=canRequestCancellation(r);
     const resource=resourceById(rid(F(r,"Demandeur")));
     const resourceCell=showResource?`<td><strong>${esc(resource?resLabel(resource):"Ressource #"+rid(F(r,"Demandeur")))}</strong></td>`:"";
     const actionButtons=[];
-    if(actions&&editable)actionButtons.push(`<button class="secondary" data-e="${r.id}">Modifier</button>`);
-    if(actions&&cancellable)actionButtons.push(`<button class="secondary" data-c="${r.id}">Annuler</button>`);
+    if(actions&&!cancellationOnly&&editable)actionButtons.push(`<button class="secondary" data-e="${r.id}">Modifier</button>`);
+    if(actions&&!cancellationOnly&&cancellable)actionButtons.push(`<button class="secondary" data-c="${r.id}">Annuler</button>`);
     if(actions&&cancellationRequestable)actionButtons.push(`<button class="secondary" data-ca="${r.id}">Demander l’annulation</button>`);
     const actionsCell=actionButtons.length?`<div class="rowactions">${actionButtons.join("")}</div>`:"";
     return `<tr>${resourceCell}<td><strong>${esc(F(r,"Reference")||"#"+r.id)}</strong></td><td>${esc(F(r,"Type")||"—")}</td><td>${dt(F(r,"Date_Debut"))}</td><td>${dt(F(r,"Date_Fin"))}</td><td>${esc(motifName(rid(F(r,"Motif"))))}</td><td><span class="badge">${esc(st(r))}</span></td><td>${actionsCell}</td></tr>`
@@ -2262,7 +2296,7 @@ function render(){
       if(activeResource&&Number(resource.id)!==Number(activeResource))return false;
       return true;
     });
-    $("rowsAll").innerHTML=makeRows(visible.slice().reverse(),false,true);
+    $("rowsAll").innerHTML=makeRows(visible.slice().reverse(),S.isOwner,true,true);
     if($("allRequestsCount")) $("allRequestsCount").textContent=`${visible.length} demande${visible.length>1?"s":""} affichée${visible.length>1?"s":""}`;
   }
   document.querySelectorAll("[data-e]").forEach(b=>b.onclick=()=>{edit(+b.dataset.e);showView("new")});
@@ -2270,11 +2304,25 @@ function render(){
   document.querySelectorAll("[data-ca]").forEach(b=>b.onclick=()=>openCancellationRequest(+b.dataset.ca));
   renderAdmin();
 }
-function reset(){S.editing=null;$("formTitle").textContent="Nouvelle demande";$("save").textContent="Envoyer";$("type").value="CONGE";$("motif").value="";$("start").value="";$("end").value="";$("start").min=todayIso();$("end").min=todayIso();$("comment").value="";$("cancelEdit").classList.add("hidden")}
-function edit(id){const r=S.myRequests.find(x=>x.id===id);if(!r||st(r)!=="EN_ATTENTE")return;S.editing=id;$("formTitle").textContent="Modifier ma demande";$("save").textContent="Enregistrer";$("type").value=F(r,"Type")||"CONGE";$("motif").value=rid(F(r,"Motif"));const iso=v=>new Date(Number(v)*1000).toISOString().slice(0,10);$("start").value=iso(F(r,"Date_Debut"));$("end").value=iso(F(r,"Date_Fin"));$("comment").value=F(r,"Commentaire_Demandeur")||"";$("cancelEdit").classList.remove("hidden")}
+function reset(){S.editing=null;$("formTitle").textContent="Nouvelle demande";$("save").textContent="Envoyer";$("type").value="CONGE";$("motif").value="";$("start").value="";$("end").value="";$("start").min=todayIso();$("end").min=todayIso();$("comment").value="";$("cancelEdit").classList.add("hidden");syncNewRequestTypeUi()}
+function edit(id){const r=S.myRequests.find(x=>x.id===id);if(!r||st(r)!=="EN_ATTENTE")return;S.editing=id;$("formTitle").textContent="Modifier ma demande";$("save").textContent="Enregistrer";$("type").value=F(r,"Type")||"CONGE";$("motif").value=rid(F(r,"Motif"));const iso=v=>new Date(Number(v)*1000).toISOString().slice(0,10);$("start").value=iso(F(r,"Date_Debut"));$("end").value=iso(F(r,"Date_Fin"));$("comment").value=F(r,"Commentaire_Demandeur")||"";$("cancelEdit").classList.remove("hidden");syncNewRequestTypeUi()}
 async function save(){
-  const a=$("start").value,b=$("end").value,m=+$("motif").value;
-  if(!a||!b||!m)return msg("Motif et période obligatoires.");
+  const a=$("start").value,b=$("end").value,type=norm($("type").value).toUpperCase();
+  let m=+$("motif").value;
+  if(!a||!b)return msg("Période obligatoire.");
+  // ======================================================
+  // MODIF V2.11 - ANNULATION DANS NOUVELLE DEMANDE - DEBUT
+  // ======================================================
+  if(type==="ANNULATION"){
+    try{
+      if(!S.person)throw new Error(`Aucune ressource associée à ${S.user?.email||"l'utilisateur connecté"}.`);
+      await validateCancellationPlanning(Number(S.person.id),a,b);
+      m=workedMotifForCancellation().id;
+    }catch(e){return msg(e?.message||String(e));}
+  }else if(!m)return msg("Motif et période obligatoires.");
+  // ======================================================
+  // MODIF V2.11 - ANNULATION DANS NOUVELLE DEMANDE - FIN
+  // ======================================================
   // ======================================================
   // MODIF V2.10 - PERIODES PASSEES INTERDITES - DEBUT
   // ======================================================
@@ -2284,7 +2332,8 @@ async function save(){
   // ======================================================
   if(b<a)return msg("La date de fin doit être ≥ à la date de début.");
   const currentResourceId=S.editing?rid(F(S.myRequests.find(x=>x.id===S.editing)||{},"Demandeur")):Number(S.person?.id||0);
-  const fields={Type:$("type").value,Date_Debut:ep(a),Date_Fin:ep(b),Motif:m,Motif_Code:motifCode(m),Commentaire_Demandeur:$("comment").value.trim(),Date_Modification:Math.floor(Date.now()/1000),AutoValidation:autoValidationForResourceId(currentResourceId)};
+  const fields={Type:type,Date_Debut:ep(a),Date_Fin:ep(b),Motif:m,Motif_Code:motifCode(m),Commentaire_Demandeur:$("comment").value.trim(),Date_Modification:Math.floor(Date.now()/1000),AutoValidation:autoValidationForResourceId(currentResourceId)};
+  if(type==="ANNULATION")fields.Type_Action="ANNULATION";
   const tab=grist.getTable(T.requests);
   if(S.editing){
     const r=S.myRequests.find(x=>x.id===S.editing);if(!r||st(r)!=="EN_ATTENTE")throw new Error("Demande non modifiable.");
@@ -2327,7 +2376,7 @@ function todayIso(){
   return `${y}-${m}-${day}`;
 }
 function openCancellationRequest(id){
-  const r=(S.myRequests||[]).find(x=>Number(x.id)===Number(id));
+  const r=(S.isOwner?(S.allRequests||[]):(S.myRequests||[])).find(x=>Number(x.id)===Number(id));
   if(!r||!canRequestCancellation(r))return;
   const originalStart=isoDateFromEpoch(F(r,"Date_Debut"));
   const originalEnd=isoDateFromEpoch(F(r,"Date_Fin"));
@@ -2350,7 +2399,7 @@ function closeCancellationRequest(){
 }
 async function submitCancellationRequest(){
   const originalId=Number($("cancelRequestOriginalId").value||0);
-  const original=(S.myRequests||[]).find(x=>Number(x.id)===originalId);
+  const original=(S.isOwner?(S.allRequests||[]):(S.myRequests||[])).find(x=>Number(x.id)===originalId);
   if(!original||!canRequestCancellation(original))throw new Error("Cette demande n’est plus éligible à une demande d’annulation.");
   const a=$("cancelRequestStart").value,b=$("cancelRequestEnd").value;
   const originalStart=isoDateFromEpoch(F(original,"Date_Debut"));
@@ -2448,6 +2497,7 @@ async function boot(){
   if($("syncCurrentYearBtn")) $("syncCurrentYearBtn").onclick=()=>setSyncCurrentYear();
   if($("createSyncRequestBtn")) $("createSyncRequestBtn").onclick=()=>createSyncRequest().catch(e=>showSyncAdminMsg("syncRequestsMsg",e?.message||String(e),"danger"));
   $("save").onclick=()=>save().catch(fatal);
+  if($("type")) $("type").onchange=syncNewRequestTypeUi;
   $("newBtn").onclick=()=>{reset();showView("new")};
   $("cancelEdit").onclick=()=>{reset();showView("mine")};
   $("refresh").onclick=async()=>{await syncAll("manual");await load();await loadManagerContext()};
