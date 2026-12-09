@@ -1,4 +1,4 @@
-const VERSION="V2.14";
+const VERSION="V2.15";
 const T={requests:"Demandes_RH",resources:"Ressources",motifs:"Motifs_RH",admins:"ADMIN_PORTAIL",labels:"PARAM_LIBELLES",managerResources:"Managers_Ressources",identity:"SESSION_IDENTITE",presenceMap:"PARAM_MOTIFS_PRESENCE",planning:"PLANNING_PRESENCE",menuOrder:"PARAM_MENU_ORDRE",syncParams:"PARAM_SYNCHRO",syncRequests:"DEMANDES_SYNCHRO",planningParams:"PARAM_PLANNING",planningKpis:"PARAM_PLANNING_INDICATEURS",importConfig:"PARAM_IMPORT_CONGES",importRuns:"IMPORT_CONGES",importLines:"IMPORT_CONGES_LIGNES",requestTypes:"PARAM_TYPES_DEMANDE",requestTypeMotifs:"PARAM_TYPE_MOTIFS"};
 const S={user:null,person:null,requests:[],myRequests:[],allRequests:[],motifs:[],resources:[],editing:null,motifEditing:null,isOwner:false,isAdmin:false,accessLevel:"",labels:[],labelsReady:false,managerLinks:[],managedResources:[],viewAs:null,debugEnabled:false,debugLog:[],presenceMappings:[],presenceMapReady:false,planningRows:[],planningReady:false,planningStart:null,menuOrder:[],menuOrderReady:false,syncParams:[],syncParamsReady:false,syncRequests:[],syncRequestsReady:false,planningParams:[],planningParamsReady:false,planningWeeks:null,planningSelectedResourceIds:[],planningKpiRules:[],planningKpiReady:false,planningAnnualTeam:"",planningAnnualYear:null,planningAnnualShowRealMotifs:false,annualPresenceShowRealMotifs:false,planningRequestStart:"",planningRequestEnd:"",importConfigRows:[],importDrafts:[],importOcrWords:[],importFileName:"",importDetectedCount:0,requestTypes:[],requestTypeMotifs:[],requestTypeConfigReady:false};
 const SYNC={host:"",cockpitDocId:"",apiKey:""};
@@ -1439,11 +1439,19 @@ async function saveAdminMotif(){
 }
 
 // V1.54 — planning présence restitué via PARAM_MOTIFS_PRESENCE
+// ======================================================
+// MODIF V2.15 - CORRECTION DECALAGE AP / DATE LOCALE - DEBUT
+// ======================================================
 function planningIsoDate(v){
   if(!v)return "";
   const d=new Date(Number(v)*1000);
-  return Number.isNaN(d.getTime())?"":d.toISOString().slice(0,10);
+  if(Number.isNaN(d.getTime()))return "";
+  const y=d.getFullYear(),m=String(d.getMonth()+1).padStart(2,"0"),day=String(d.getDate()).padStart(2,"0");
+  return `${y}-${m}-${day}`;
 }
+// ======================================================
+// MODIF V2.15 - CORRECTION DECALAGE AP / DATE LOCALE - FIN
+// ======================================================
 function localIsoToday(){
   const d=new Date(), y=d.getFullYear(),m=String(d.getMonth()+1).padStart(2,"0"),day=String(d.getDate()).padStart(2,"0");
   return `${y}-${m}-${day}`;
